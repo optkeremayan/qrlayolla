@@ -6,13 +6,14 @@ const { Server } = require('socket.io');
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server);
+const io = new Server(server, {
+  maxHttpBufferSize: 2e7 // 20 MB - büyük fotoğraf verileri için limiti artır
+});
 
 const PORT = process.env.PORT || 3000;
 
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Bilgisayarın yerel ağ IP adresini bulur (QR kodun içine yazılacak)
 function getLocalIP() {
   const ifaces = os.networkInterfaces();
   for (const name of Object.keys(ifaces)) {
@@ -25,19 +26,14 @@ function getLocalIP() {
   return 'localhost';
 }
 
-app.get('/api/host', (req, res) => {
-  res.json({ ip: getLocalIP(), port: PORT });
-});
-
 io.on('connection', (socket) => {
-  // Hem bilgisayar hem telefon aynı "oturum" (session) odasına katılır
   socket.on('join', (sessionId) => {
     socket.join(sessionId);
   });
 
-  // Telefon fotoğrafı gönderdiğinde, aynı odadaki bilgisayara iletilir
-  socket.on('photo', ({ sessionId, dataUrl }) => {
+  socket.on('photo', ({ sessionId, dataUrl }, ack) => {
     socket.to(sessionId).emit('photo', dataUrl);
+    if (typeof ack === 'function') ack({ ok: true });
   });
 });
 
