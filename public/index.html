@@ -94,19 +94,17 @@
     document.getElementById('photoResult').style.display = 'block';
   });
 
-  fetch('/api/host')
-    .then(r => r.json())
-    .then(({ ip, port }) => {
-      const url = `http://${ip}:${port}/phone.html?session=${sessionId}`;
-      document.getElementById('linkText').href = url;
-      document.getElementById('linkText').textContent = url;
-      new QRCode(document.getElementById('qrcode'), {
-        text: url,
-        width: 220,
-        height: 220,
-        correctLevel: QRCode.CorrectLevel.M
-      });
-    });
+  // Sayfa nereden açıldıysa (yerel ağ IP'si ya da Render/Railway'deki genel adres),
+  // telefon linkini de aynı kökten (origin) oluşturuyoruz.
+  const url = `${location.origin}/phone.html?session=${sessionId}`;
+  document.getElementById('linkText').href = url;
+  document.getElementById('linkText').textContent = url;
+  new QRCode(document.getElementById('qrcode'), {
+    text: url,
+    width: 220,
+    height: 220,
+    correctLevel: QRCode.CorrectLevel.M
+  });
 </script>
 </body>
 </html>
