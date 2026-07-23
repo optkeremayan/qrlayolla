@@ -81,23 +81,59 @@
   document.getElementById('fileInput').addEventListener('change', (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    document.getElementById('status').textContent = 'Fotoğraf işleniyor…';
+
     const reader = new FileReader();
     reader.onload = (ev) => {
-      currentDataUrl = ev.target.result;
-      const img = document.getElementById('preview');
-      img.src = currentDataUrl;
-      img.style.display = 'block';
-      document.getElementById('controls').style.display = 'none';
-      document.getElementById('sendControls').style.display = 'block';
+      const tempImg = new Image();
+      tempImg.onload = () => {
+        // Büyük fotoğrafları makul bir boyuta küçült ve sıkıştır
+        // (Socket bağlantısında hızlı ve güvenilir aktarım için)
+        const maxDim = 1600;
+        let { width, height } = tempImg;
+        if (width > maxDim || height > maxDim) {
+          if (width > height) {
+            height = Math.round(height * (maxDim / width));
+            width = maxDim;
+          } else {
+            width = Math.round(width * (maxDim / height));
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        canvas.getContext('2d').drawImage(tempImg, 0, 0, width, height);
+        currentDataUrl = canvas.toDataURL('image/jpeg', 0.75);
+
+        const img = document.getElementById('preview');
+        img.src = currentDataUrl;
+        img.style.display = 'block';
+        document.getElementById('controls').style.display = 'none';
+        document.getElementById('sendControls').style.display = 'block';
+        document.getElementById('status').textContent = '';
+      };
+      tempImg.src = ev.target.result;
     };
     reader.readAsDataURL(file);
   });
 
   function sendPhoto() {
     if (!currentDataUrl || !sessionId) return;
-    socket.emit('photo', { sessionId, dataUrl: currentDataUrl });
-    document.getElementById('status').textContent = 'Gönderildi ✅ Bilgisayar ekranını kontrol edin.';
-    document.getElementById('status').classList.add('sent');
+    const statusEl = document.getElementById('status');
+    statusEl.textContent = 'Gönderiliyor…';
+    statusEl.classList.remove('sent');
+
+    let answered = false;
+    socket.timeout(8000).emit('photo', { sessionId, dataUrl: currentDataUrl }, (err, response) => {
+      answered = true;
+      if (err || !response || !response.ok) {
+        statusEl.textContent = 'Gönderilemedi, tekrar deneyin (bağlantı sorunu).';
+        return;
+      }
+      statusEl.textContent = 'Gönderildi ✅ Bilgisayar ekranını kontrol edin.';
+      statusEl.classList.add('sent');
+    });
   }
 
   function retake() {
